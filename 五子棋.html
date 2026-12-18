@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>五子棋｜單人挑戰 &amp; 雙人對決</title>
+  <style>
+    /* =========================================
+       1. 莫蘭迪藍極簡主題變數（背景與棋盤同色）
+       ========================================= */
+    :root {
+      --bg-slate: #B8C7D4;          /* 與棋盤一致的莫蘭迪藍灰背景 */
+      --card-morandi: #EEF3F7;      /* 霧藍白卡片底色 */
+      --surface-panel: #E1EAF1;     /* 次級面板底色 */
+      --board-slate: #B8C7D4;       /* 莫蘭迪藍灰棋盤底色 */
+      --board-border: #6D859B;      /* 棋盤邊框 */
+      --grid-line: #495E72;         /* 棋盤格線 */
+      --text-navy: #1D2B3A;         /* 深藍主文字 */
+      --text-muted: #52687D;        /* 莫蘭迪次要文字 */
+      --accent-blue: #5B7C99;       /* 莫蘭迪藍主按鈕 */
+      --accent-hover: #496680;      /* 主按鈕懸停色 */
+      --soft-mist: #DCE6EE;         /* 淺霧藍按鈕底色 */
+      --win-accent: #7A9BB5;        /* 勝利標記霧藍 */
+      --shadow-soft: rgba(29, 43, 58, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg-slate);
+      color: var(--text-navy);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      overflow-y: scroll;
+    }
+
+    /* =========================================
+       2. 初始歡迎遮罩（Start 畫面）
+       ========================================= */
+    .start-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-slate);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-card {
+      background: var(--card-morandi);
+      border: 1.5px solid var(--board-border);
+      border-radius: 24px;
+      padding: 36px 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 32px var(--shadow-soft);
+    }
+
+    .start-card h1 {
+      font-size: 1.9rem;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      color: var(--text-navy);
+    }
+
+    .start-card p {
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      margin-bottom: 24px;
+    }
+
+    .btn-start {
+      background: var(--accent-blue);
+      color: #F7FAFC;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 42px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(29, 43, 58, 0.2);
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      min-height: 50px;
+    }
+
+    .btn-start:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    /* =========================================
+       3. 主遊戲容器與版面結構
+       ========================================= */
+    .app-container {
+      width: 100%;
+      max-width: 560px;
+      background: var(--card-morandi);
+      border: 1.5px solid var(--board-border);
+      border-radius: 22px;
+      padding: 20px;
+      margin: auto;
+      box-shadow: 0 12px 30px var(--shadow-soft);
+      position: relative;
+      z-index: 10;
+    }
+
+    .app-header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .app-header h2 {
+      font-size: 1.4rem;
+      letter-spacing: 0.8px;
+      color: var(--text-navy);
+    }
+
+    /* 模式切換標籤列 */
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--surface-panel);
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      min-height: 44px;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-blue);
+      color: #F7FAFC;
+    }
+
+    /* 電腦難度選擇列（三段式難度，僅單人模式顯示） */
+    .difficulty-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface-panel);
+      border: 1px solid #C6D4E0;
+      border-radius: 14px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      min-height: 52px;
+    }
+
+    .difficulty-bar.hidden {
+      display: none;
+    }
+
+    .difficulty-label {
+      color: var(--text-muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .difficulty-options {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .diff-btn {
+      border: 1px solid #9CB0C2;
+      background: #F4F8FB;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      min-height: 36px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .diff-btn.active {
+      background: var(--accent-blue);
+      color: #F7FAFC;
+      border-color: var(--accent-blue);
+    }
+
+    /* 單人模式戰績儀表板（雙人模式自動隱藏） */
+    .stats-bar {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: #E5EDF3;
+      border: 1px dashed #8FA6BA;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+      min-height: 60px;
+    }
+
+    .stats-bar.hidden {
+      display: none;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      display: block;
+    }
+
+    .stat-value {
+      font-weight: 800;
+      font-size: 1.06rem;
+      color: var(--text-navy);
+    }
+
+    /* 狀態與控制列 */
+    .status-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .turn-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-panel);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      height: 44px;
+      min-width: 225px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #turnText {
+      display: inline-block;
+      min-width: 165px;
+    }
+
+    .animal-badge-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .animal-badge-dot.black {
+      background: #233648;
+      border: 1.5px solid #15222E;
+    }
+
+    .animal-badge-dot.white {
+      background: #DCE6EE;
+      border: 1.5px solid #6D859B;
+    }
+
+    .control-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--soft-mist);
+      color: var(--text-navy);
+      border: 1px solid #9CB0C2;
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: #C9D8E4;
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .icon-btn.primary {
+      background: var(--accent-blue);
+      color: #F7FAFC;
+      border-color: var(--accent-blue);
+    }
+
+    .icon-btn.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    /* =========================================
+       4. 中央五子棋盤區
+       ========================================= */
+    .board-wrapper {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--board-slate);
+      border: 2.5px solid var(--board-border);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: inset 0 1px 6px rgba(29, 43, 58, 0.14);
+      position: relative;
+      touch-action: manipulation;
+    }
+
+    canvas#gobangCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 11px;
+      cursor: pointer;
+    }
+
+    .helper-tip {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      margin-top: 12px;
+      min-height: 24px;
+    }
+
+    /* =========================================
+       5. 彈窗系統
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(29, 43, 58, 0.45);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 900;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+
+    .modal-backdrop.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-box {
+      background: var(--card-morandi);
+      border: 1.5px solid var(--board-border);
+      border-radius: 22px;
+      padding: 28px 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 16px 36px rgba(29, 43, 58, 0.28);
+    }
+
+    .modal-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 56px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface-panel);
+      border: 1px solid #9CB0C2;
+      color: var(--text-navy);
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+    }
+
+    .modal-box h3 {
+      font-size: 1.45rem;
+      margin-bottom: 8px;
+      color: var(--text-navy);
+    }
+
+    .modal-box p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+
+    .rules-list {
+      text-align: left;
+      background: var(--surface-panel);
+      padding: 14px 18px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+      font-size: 0.92rem;
+      color: var(--text-navy);
+    }
+
+    .rules-list li {
+      margin-bottom: 8px;
+      margin-left: 16px;
+    }
+
+    .rules-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    canvas#effectCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 950;
+    }
+
+    @media (max-width: 500px) {
+      .app-container {
+        padding: 14px;
+        border-radius: 18px;
+      }
+      .difficulty-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .difficulty-options {
+        width: 100%;
+      }
+      .diff-btn {
+        flex: 1;
+        padding: 6px 6px;
+        font-size: 0.78rem;
+      }
+      .status-controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .turn-indicator {
+        width: 100%;
+        justify-content: center;
+      }
+      #turnText {
+        min-width: auto;
+      }
+      .control-buttons {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .icon-btn {
+        padding: 8px 6px;
+        font-size: 0.78rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="effectCanvas"></canvas>
+
+  <!-- 初始 Start 歡迎畫面 -->
+  <div class="start-overlay" id="startOverlay">
+    <div class="start-card">
+      <h1>五子棋</h1>
+      <p>支援三段電腦難度與雙人對決。</p>
+      <button type="button" class="btn-start" id="startBtn">Start</button>
+    </div>
+  </div>
+
+  <!-- 主遊戲畫面 -->
+  <main class="app-container" aria-label="五子棋遊戲主畫面">
+    <header class="app-header">
+      <h2>五子棋</h2>
+    </header>
+
+    <section class="mode-selector" aria-label="遊戲模式選擇">
+      <button type="button" class="mode-btn active" id="modeSingleBtn" data-mode="single">
+        單人模式（對戰電腦）
+      </button>
+      <button type="button" class="mode-btn" id="modeDoubleBtn" data-mode="double">
+        雙人模式（同機對決）
+      </button>
+    </section>
+
+    <section class="difficulty-bar" id="difficultyBar" aria-label="電腦難度選擇">
+      <span class="difficulty-label">電腦難度：</span>
+      <div class="difficulty-options">
+        <button type="button" class="diff-btn active" id="diffEasyBtn" data-diff="easy">
+          新手練習
+        </button>
+        <button type="button" class="diff-btn" id="diffMediumBtn" data-diff="medium">
+          進階對弈
+        </button>
+        <button type="button" class="diff-btn" id="diffHardBtn" data-diff="hard">
+          高手挑戰
+        </button>
+      </div>
+    </section>
+
+    <section class="stats-bar" id="statsBar" aria-label="單人模式戰績統計">
+      <div class="stat-item">
+        <span class="stat-label">單人總局數</span>
+        <span class="stat-value" id="statTotal">0 局</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">玩家勝場</span>
+        <span class="stat-value" id="statWins">0 勝</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">目前勝率</span>
+        <span class="stat-value" id="statRate">0%</span>
+      </div>
+    </section>
+
+    <section class="status-controls">
+      <div class="turn-indicator" id="turnIndicator">
+        <span class="animal-badge-dot black" id="turnDot"></span>
+        <span id="turnText">輪到黑子（你）落子</span>
+      </div>
+
+      <div class="control-buttons">
+        <button type="button" class="icon-btn" id="undoBtn" title="返回上一步" disabled>
+          回上一步
+        </button>
+        <button type="button" class="icon-btn primary" id="restartBtn" title="重新開始本局">
+          重新開始
+        </button>
+        <button type="button" class="icon-btn" id="soundBtn" title="切換音效開關">
+          音效
+        </button>
+        <button type="button" class="icon-btn" id="rulesBtn" title="查看遊戲規則">
+          規則
+        </button>
+      </div>
+    </section>
+
+    <section class="board-wrapper" id="boardWrapper">
+      <canvas id="gobangCanvas" width="600" height="600"></canvas>
+    </section>
+
+    <p class="helper-tip" id="helperTip">黑子先手、白子後手，率先連成 5 顆即獲勝！</p>
+  </main>
+
+  <!-- 勝負結算彈窗 -->
+  <div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true">
+    <div class="modal-box" id="resultModalBox">
+      <span class="modal-badge" id="resultBadge">WIN</span>
+      <h3 id="resultTitle">恭喜獲勝！</h3>
+      <p id="resultDesc">黑子率先連成五子一線，棋藝精湛！</p>
+      <div class="modal-actions">
+        <button type="button" class="icon-btn primary" id="playAgainBtn" style="padding: 12px 24px; font-size: 1rem;">
+          再玩一局
+        </button>
+        <button type="button" class="icon-btn" id="closeResultBtn" style="padding: 12px 18px;">
+          查看棋盤
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲規則彈窗 -->
+  <div class="modal-backdrop" id="rulesModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3>五子棋規則</h3>
+      <ul class="rules-list">
+        <li><strong>黑子先手：</strong>每局皆由黑子先下，雙方輪流在棋盤交叉點落子。</li>
+        <li><strong>獲勝條件：</strong>率先在橫向、直向或斜向連成<strong>連續 5 顆（或以上）</strong>同色棋子即獲勝。</li>
+        <li><strong>三段電腦難度：</strong>「新手練習」輕鬆練手；「進階對弈」有來有往、貼近真人對戰；「高手挑戰」主動造殺搶攻、不刻意拖成平手。</li>
+        <li><strong>回上一步：</strong>對戰中可按「回上一步」收回上一步（單人模式會收回電腦與你各一步，對局尚未結算前皆可使用）。</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="icon-btn primary" id="closeRulesBtn" style="padding: 10px 28px;">
+          我知道了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       1. 遊戲核心狀態與常數設定
+       ========================================= */
+    const BOARD_SIZE = 15;
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+    const STORAGE_KEY = "gobang_single_stats_v1";
+
+    let board = [];
+    let moveHistory = [];
+    let currentPlayer = BLACK;
+    let gameMode = "single";
+    let aiDifficulty = "easy";
+    let isGameOver = false;
+    let isBoardLocked = false;
+    let lastMove = null;
+    let winningLine = [];
+    let soundEnabled = true;
+
+    let singleStats = { total: 0, wins: 0 };
+
+    /* =========================================
+       2. DOM 元素綁定
+       ========================================= */
+    const startOverlay = document.getElementById("startOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const modeSingleBtn = document.getElementById("modeSingleBtn");
+    const modeDoubleBtn = document.getElementById("modeDoubleBtn");
+    const difficultyBar = document.getElementById("difficultyBar");
+    const diffEasyBtn = document.getElementById("diffEasyBtn");
+    const diffMediumBtn = document.getElementById("diffMediumBtn");
+    const diffHardBtn = document.getElementById("diffHardBtn");
+    const statsBar = document.getElementById("statsBar");
+    const statTotalEl = document.getElementById("statTotal");
+    const statWinsEl = document.getElementById("statWins");
+    const statRateEl = document.getElementById("statRate");
+    const turnDot = document.getElementById("turnDot");
+    const turnText = document.getElementById("turnText");
+    const undoBtn = document.getElementById("undoBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const rulesBtn = document.getElementById("rulesBtn");
+    const boardWrapper = document.getElementById("boardWrapper");
+    const canvas = document.getElementById("gobangCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const resultModal = document.getElementById("resultModal");
+    const resultModalBox = document.getElementById("resultModalBox");
+    const resultBadge = document.getElementById("resultBadge");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultDesc = document.getElementById("resultDesc");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+    const closeResultBtn = document.getElementById("closeResultBtn");
+
+    const rulesModal = document.getElementById("rulesModal");
+    const closeRulesBtn = document.getElementById("closeRulesBtn");
+
+    /* =========================================
+       3. Web Audio API 內建音效合成器
+       ========================================= */
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playStoneSound(player) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(player === BLACK ? 340 : 420, now);
+      osc.frequency.exponentialRampToValueAtTime(player === BLACK ? 150 : 190, now + 0.08);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    function playUndoSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.09);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+
+    function playWinSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const startTime = audioCtx.currentTime + idx * 0.1;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.linearRampToValueAtTime(0.22, startTime + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + 0.48);
+      });
+    }
+
+    function playLoseOrDrawSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const notes = [440, 392, 349.23, 293.66];
+      notes.forEach((freq, idx) => {
+        const startTime = audioCtx.currentTime + idx * 0.14;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.18, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + 0.38);
+      });
+    }
+
+    /* =========================================
+       4. 單人戰績 LocalStorage 存取
+       ========================================= */
+    function loadStats() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.total === "number" && typeof parsed.wins === "number") {
+            singleStats = parsed;
+          }
+        }
+      } catch (e) {}
+      renderStats();
+    }
+
+    function saveStats() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(singleStats));
+      } catch (e) {}
+      renderStats();
+    }
+
+    function renderStats() {
+      statTotalEl.textContent = `${singleStats.total} 局`;
+      statWinsEl.textContent = `${singleStats.wins} 勝`;
+      const rate = singleStats.total > 0
+        ? Math.round((singleStats.wins / singleStats.total) * 100)
+        : 0;
+      statRateEl.textContent = `${rate}%`;
+    }
+
+    /* =========================================
+       5. 棋盤初始化、回上一步與極簡棋盤繪製
+       ========================================= */
+    function resetGame() {
+      board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(EMPTY));
+      moveHistory = [];
+      currentPlayer = BLACK;
+      isGameOver = false;
+      isBoardLocked = false;
+      lastMove = null;
+      winningLine = [];
+      boardWrapper.classList.remove("celebrate");
+      resultModal.classList.remove("show");
+      stopParticles();
+      updateTurnUI();
+      updateUndoButtonState();
+      drawBoard();
+    }
+
+    function updateUndoButtonState() {
+      if (isGameOver || isBoardLocked || moveHistory.length === 0) {
+        undoBtn.disabled = true;
+        return;
+      }
+      if (gameMode === "single") {
+        undoBtn.disabled = !moveHistory.some((m) => m.player === BLACK);
+      } else {
+        undoBtn.disabled = moveHistory.length === 0;
+      }
+    }
+
+    function handleUndo() {
+      if (undoBtn.disabled || isGameOver || isBoardLocked) return;
+
+      if (gameMode === "single") {
+        if (moveHistory.length > 0 && moveHistory[moveHistory.length - 1].player === WHITE) {
+          const aiLast = moveHistory.pop();
+          board[aiLast.row][aiLast.col] = EMPTY;
+        }
+        if (moveHistory.length > 0 && moveHistory[moveHistory.length - 1].player === BLACK) {
+          const playerLast = moveHistory.pop();
+          board[playerLast.row][playerLast.col] = EMPTY;
+        }
+        currentPlayer = BLACK;
+      } else {
+        const last = moveHistory.pop();
+        if (last) {
+          board[last.row][last.col] = EMPTY;
+          currentPlayer = last.player;
+        }
+      }
+
+      lastMove = moveHistory.length > 0
+        ? { row: moveHistory[moveHistory.length - 1].row, col: moveHistory[moveHistory.length - 1].col }
+        : null;
+
+      playUndoSound();
+      updateTurnUI();
+      updateUndoButtonState();
+      drawBoard();
+    }
+
+    function getDifficultyLabel(diff) {
+      if (diff === "hard") return "高手";
+      if (diff === "medium") return "進階";
+      return "新手";
+    }
+
+    function updateTurnUI() {
+      if (isGameOver) {
+        turnText.textContent = "本局已結束";
+        return;
+      }
+
+      if (currentPlayer === BLACK) {
+        turnDot.className = "animal-badge-dot black";
+        turnText.textContent = gameMode === "single"
+          ? "輪到黑子（你）落子"
+          : "輪到黑子（玩家 1）落子";
+      } else {
+        turnDot.className = "animal-badge-dot white";
+        const diffLabel = getDifficultyLabel(aiDifficulty);
+        turnText.textContent = gameMode === "single"
+          ? `白棋（${diffLabel}）思考中...`
+          : "輪到白子（玩家 2）落子";
+      }
+    }
+
+    function drawBoard() {
+      const size = canvas.width;
+      const padding = size / (BOARD_SIZE + 1);
+      const cellSize = (size - padding * 2) / (BOARD_SIZE - 1);
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = "#B8C7D4";
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = "#495E72";
+      ctx.lineWidth = 1.4;
+
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        const pos = padding + i * cellSize;
+        ctx.beginPath();
+        ctx.moveTo(padding, pos);
+        ctx.lineTo(size - padding, pos);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(pos, padding);
+        ctx.lineTo(pos, size - padding);
+        ctx.stroke();
+      }
+
+      const starPoints = [3, 7, 11];
+      ctx.fillStyle = "#495E72";
+      starPoints.forEach((r) => {
+        starPoints.forEach((c) => {
+          const x = padding + c * cellSize;
+          const y = padding + r * cellSize;
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      const stoneRadius = cellSize * 0.42;
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const piece = board[r][c];
+          if (piece === EMPTY) continue;
+
+          const x = padding + c * cellSize;
+          const y = padding + r * cellSize;
+
+          ctx.beginPath();
+          ctx.arc(x, y, stoneRadius, 0, Math.PI * 2);
+          ctx.fillStyle = piece === BLACK ? "#233648" : "#EEF3F7";
+          ctx.fill();
+
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = piece === BLACK ? "#14212D" : "#6D859B";
+          ctx.stroke();
+        }
+      }
+
+      if (lastMove) {
+        const lx = padding + lastMove.col * cellSize;
+        const ly = padding + lastMove.row * cellSize;
+        const lastPiece = board[lastMove.row][lastMove.col];
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = lastPiece === BLACK ? "#9BB5CC" : "#3A546C";
+        ctx.fill();
+      }
+
+      if (winningLine.length >= 5) {
+        const first = winningLine[0];
+        const last = winningLine[winningLine.length - 1];
+        const x1 = padding + first.col * cellSize;
+        const y1 = padding + first.row * cellSize;
+        const x2 = padding + last.col * cellSize;
+        const y2 = padding + last.row * cellSize;
+
+        ctx.save();
+        ctx.strokeStyle = "#8FAEC7";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+
+        winningLine.forEach((pt) => {
+          const wx = padding + pt.col * cellSize;
+          const wy = padding + pt.row * cellSize;
+          ctx.beginPath();
+          ctx.arc(wx, wy, stoneRadius + 3, 0, Math.PI * 2);
+          ctx.strokeStyle = "#4F708C";
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        });
+      }
+    }
+
+    /* =========================================
+       6. 落子邏輯、勝負判定與三段式真人感 AI
+       ========================================= */
+    function handleBoardClick(event) {
+      if (isGameOver || isBoardLocked) return;
+      if (gameMode === "single" && currentPlayer === WHITE) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+
+      const clickX = (event.clientX - rect.left) * scaleX;
+      const clickY = (event.clientY - rect.top) * scaleY;
+
+      const size = canvas.width;
+      const padding = size / (BOARD_SIZE + 1);
+      const cellSize = (size - padding * 2) / (BOARD_SIZE - 1);
+
+      const col = Math.round((clickX - padding) / cellSize);
+      const row = Math.round((clickY - padding) / cellSize);
+
+      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return;
+      if (board[row][col] !== EMPTY) return;
+
+      placeStone(row, col, currentPlayer);
+    }
+
+    function placeStone(row, col, player) {
+      board[row][col] = player;
+      moveHistory.push({ row, col, player });
+      lastMove = { row, col };
+      playStoneSound(player);
+
+      const winCoords = checkWin(row, col, player);
+      if (winCoords) {
+        winningLine = winCoords;
+        isGameOver = true;
+        updateUndoButtonState();
+        drawBoard();
+        handleGameEnd(player);
+        return;
+      }
+
+      if (isBoardFull()) {
+        isGameOver = true;
+        updateUndoButtonState();
+        drawBoard();
+        handleGameEnd(EMPTY);
+        return;
+      }
+
+      currentPlayer = player === BLACK ? WHITE : BLACK;
+      updateTurnUI();
+      updateUndoButtonState();
+      drawBoard();
+
+      if (gameMode === "single" && currentPlayer === WHITE && !isGameOver) {
+        isBoardLocked = true;
+        updateUndoButtonState();
+        setTimeout(() => {
+          const aiMove = getBestAIMove();
+          isBoardLocked = false;
+          if (aiMove && !isGameOver) {
+            placeStone(aiMove.row, aiMove.col, WHITE);
+          } else {
+            updateUndoButtonState();
+          }
+        }, 360);
+      }
+    }
+
+    function isBoardFull() {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (board[r][c] === EMPTY) return false;
+        }
+      }
+      return true;
+    }
+
+    function checkWin(row, col, player) {
+      const directions = [
+        [0, 1],
+        [1, 0],
+        [1, 1],
+        [1, -1]
+      ];
+
+      for (const [dr, dc] of directions) {
+        const line = [{ row, col }];
+
+        let r = row + dr;
+        let c = col + dc;
+        while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          line.push({ row: r, col: c });
+          r += dr;
+          c += dc;
+        }
+
+        r = row - dr;
+        c = col - dc;
+        while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          line.unshift({ row: r, col: c });
+          r -= dr;
+          c -= dc;
+        }
+
+        if (line.length >= 5) {
+          return line;
+        }
+      }
+      return null;
+    }
+
+    function getEmptyStoneCount() {
+      let emptyCount = 0;
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (board[r][c] === EMPTY) emptyCount++;
+        }
+      }
+      return emptyCount;
+    }
+
+    function getBestAIMove() {
+      if (board[7][7] === EMPTY) {
+        if (aiDifficulty === "hard") {
+          return { row: 7, col: 7 };
+        }
+        const nearCenter = [
+          { row: 7, col: 7 },
+          { row: 6, col: 7 },
+          { row: 8, col: 7 },
+          { row: 7, col: 6 },
+          { row: 7, col: 8 }
+        ];
+        return nearCenter[Math.floor(Math.random() * nearCenter.length)];
+      }
+
+      const emptyRemaining = getEmptyStoneCount();
+      const lateGameMode = emptyRemaining <= 45;
+
+      const scoredMoves = [];
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (board[r][c] !== EMPTY) continue;
+          if (!hasNeighbor(r, c, 2)) continue;
+
+          const attackScore = evaluatePoint(r, c, WHITE);
+          const defenseScore = evaluatePoint(r, c, BLACK);
+
+          if (attackScore >= 90000) {
+            if (!(aiDifficulty === "easy" && Math.random() < 0.25)) {
+              return { row: r, col: c };
+            }
+          }
+
+          const urgentThreat = defenseScore >= 14000;
+          if (urgentThreat) {
+            if (aiDifficulty === "hard" || aiDifficulty === "medium") {
+              if (aiDifficulty === "hard" || Math.random() < 0.92) {
+                scoredMoves.push({ row: r, col: c, score: defenseScore * 1.45, urgent: true });
+                continue;
+              }
+            } else {
+              if (Math.random() < 0.6) {
+                scoredMoves.push({ row: r, col: c, score: defenseScore * 0.95, urgent: true });
+                continue;
+              }
+            }
+          }
+
+          let totalScore = 0;
+          if (aiDifficulty === "easy") {
+            const jitter = 0.78 + Math.random() * 0.44;
+            totalScore = (attackScore * 0.95 + defenseScore * 0.58) * jitter;
+          } else if (aiDifficulty === "medium") {
+            const jitter = 0.88 + Math.random() * 0.24;
+            const attackWeight = lateGameMode ? 1.15 : 1.0;
+            const defenseWeight = lateGameMode ? 0.88 : 0.98;
+            totalScore = (attackScore * attackWeight + defenseScore * defenseWeight) * jitter;
+          } else {
+            const attackWeight = lateGameMode ? 1.38 : 1.24;
+            const defenseWeight = lateGameMode ? 0.82 : 0.96;
+            const subtleVariation = 0.95 + Math.random() * 0.10;
+            totalScore = (attackScore * attackWeight + defenseScore * defenseWeight) * subtleVariation;
+          }
+
+          scoredMoves.push({ row: r, col: c, score: totalScore, urgent: false });
+        }
+      }
+
+      if (scoredMoves.length === 0) return null;
+      scoredMoves.sort((a, b) => b.score - a.score);
+
+      if (scoredMoves[0].urgent && aiDifficulty !== "easy") {
+        return scoredMoves[0];
+      }
+
+      if (aiDifficulty === "easy") {
+        const poolSize = Math.min(6, scoredMoves.length);
+        const topPool = scoredMoves.slice(0, poolSize);
+        return topPool[Math.floor(Math.random() * topPool.length)];
+      } else if (aiDifficulty === "medium") {
+        const poolSize = Math.min(3, scoredMoves.length);
+        const topPool = scoredMoves.slice(0, poolSize);
+        return topPool[Math.floor(Math.random() * topPool.length)];
+      } else {
+        const candidateLimit = lateGameMode ? Math.min(3, scoredMoves.length) : Math.min(2, scoredMoves.length);
+        const bestScore = scoredMoves[0].score;
+        const closeCandidates = scoredMoves
+          .slice(0, candidateLimit)
+          .filter((m) => m.score >= bestScore * (lateGameMode ? 0.88 : 0.94));
+        return closeCandidates[Math.floor(Math.random() * closeCandidates.length)];
+      }
+    }
+
+    function hasNeighbor(row, col, dist) {
+      for (let r = Math.max(0, row - dist); r <= Math.min(BOARD_SIZE - 1, row + dist); r++) {
+        for (let c = Math.max(0, col - dist); c <= Math.min(BOARD_SIZE - 1, col + dist); c++) {
+          if (board[r][c] !== EMPTY) return true;
+        }
+      }
+      return false;
+    }
+
+    function evaluatePoint(row, col, player) {
+      const directions = [
+        [0, 1],
+        [1, 0],
+        [1, 1],
+        [1, -1]
+      ];
+      let score = 0;
+      let liveThreeCount = 0;
+      let fourCount = 0;
+
+      for (const [dr, dc] of directions) {
+        let count = 1;
+        let openEnds = 0;
+
+        let r = row + dr;
+        let c = col + dc;
+        while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          count++;
+          r += dr;
+          c += dc;
+        }
+        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === EMPTY) {
+          openEnds++;
+        }
+
+        r = row - dr;
+        c = col - dc;
+        while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          count++;
+          r -= dr;
+          c -= dc;
+        }
+        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === EMPTY) {
+          openEnds++;
+        }
+
+        if (count >= 5) {
+          score += 100000;
+        } else if (count === 4 && openEnds === 2) {
+          score += 18000;
+          fourCount++;
+        } else if (count === 4 && openEnds === 1) {
+          score += 4200;
+          fourCount++;
+        } else if (count === 3 && openEnds === 2) {
+          score += 3400;
+          liveThreeCount++;
+        } else if (count === 3 && openEnds === 1) {
+          score += 520;
+        } else if (count === 2 && openEnds === 2) {
+          score += 340;
+        } else if (count === 2 && openEnds === 1) {
+          score += 65;
+        } else {
+          score += 12;
+        }
+      }
+
+      if (fourCount >= 2 || (fourCount >= 1 && liveThreeCount >= 1)) {
+        score += 12000;
+      } else if (liveThreeCount >= 2) {
+        score += 6500;
+      }
+
+      const centerDist = Math.abs(row - 7) + Math.abs(col - 7);
+      score += (14 - centerDist);
+
+      return score;
+    }
+
+    /* =========================================
+       7. 結算與莫蘭迪藍系粒子特效系統
+       ========================================= */
+    function resetModalAnimationClasses() {
+      resultModalBox.classList.remove("win-effect", "lose-effect");
+      boardWrapper.classList.remove("celebrate");
+    }
+
+    function handleGameEnd(winner) {
+      updateTurnUI();
+      resetModalAnimationClasses();
+
+      if (gameMode === "single") {
+        singleStats.total += 1;
+        if (winner === BLACK) {
+          singleStats.wins += 1;
+        }
+        saveStats();
+      }
+
+      if (winner === EMPTY) {
+        resultBadge.textContent = "DRAW";
+        resultTitle.textContent = "平手";
+        resultDesc.textContent = "棋盤排得滿滿的，雙方勢均力敵，再來一局吧！";
+        playLoseOrDrawSound();
+        startAnimalFall("draw");
+      } else if (gameMode === "single") {
+        const diffName = aiDifficulty === "hard"
+          ? "高手"
+          : (aiDifficulty === "medium" ? "進階" : "新手");
+        if (winner === BLACK) {
+          resultBadge.textContent = "WIN";
+          resultTitle.textContent = "獲勝";
+          resultDesc.textContent = `黑子連成五子一線，擊敗了${diffName}電腦！`;
+          playWinSound();
+          startAnimalWinCelebration();
+        } else {
+          resultBadge.textContent = "LOSE";
+          resultTitle.textContent = `${diffName}電腦獲勝`;
+          resultDesc.textContent = "可以再來一局，或按「回上一步」重新排陣。";
+          playLoseOrDrawSound();
+          startAnimalFall("lose");
+        }
+      } else {
+        const winnerLabel = winner === BLACK ? "黑子（玩家 1）" : "白子（玩家 2）";
+        resultBadge.textContent = "WIN";
+        resultTitle.textContent = `${winnerLabel} 獲勝`;
+        resultDesc.textContent = "對局結束，要不要再來一局？";
+        playWinSound();
+        startAnimalWinCelebration();
+      }
+
+      setTimeout(() => {
+        resultModal.classList.add("show");
+      }, 450);
+    }
+
+    const effectCanvas = document.getElementById("effectCanvas");
+    const eCtx = effectCanvas.getContext("2d");
+    let particles = [];
+    let effectAnimId = null;
+
+    function resizeEffectCanvas() {
+      effectCanvas.width = window.innerWidth;
+      effectCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeEffectCanvas);
+    resizeEffectCanvas();
+
+    function startAnimalWinCelebration() {
+      stopParticles();
+      const colors = ["#5B7C99", "#8FA9BE", "#B8C7D4", "#496680", "#C5D3DE", "#6D859B"];
+
+      particles = Array.from({ length: 85 }, () => ({
+        x: Math.random() * effectCanvas.width,
+        y: Math.random() * effectCanvas.height - effectCanvas.height,
+        w: Math.random() * 10 + 5,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speedY: Math.random() * 2.6 + 1.8,
+        speedX: Math.random() * 2.2 - 1.1,
+        swingOffset: Math.random() * Math.PI * 2,
+        angle: Math.random() * 360,
+        spin: Math.random() * 5 - 2.5
+      }));
+
+      function animateWin() {
+        eCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+        particles.forEach((p) => {
+          p.y += p.speedY;
+          p.x += p.speedX + Math.sin(p.y * 0.02 + p.swingOffset) * 0.8;
+          p.angle += p.spin;
+
+          if (p.y > effectCanvas.height + 24) {
+            p.y = -24;
+            p.x = Math.random() * effectCanvas.width;
+          }
+
+          eCtx.save();
+          eCtx.translate(p.x, p.y);
+          eCtx.rotate((p.angle * Math.PI) / 180);
+          eCtx.fillStyle = p.color;
+          eCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          eCtx.restore();
+        });
+        effectAnimId = requestAnimationFrame(animateWin);
+      }
+      animateWin();
+    }
+
+    function startAnimalFall() {
+      stopParticles();
+      const colors = ["#7A93A8", "#9DB0C0", "#C4D1DC"];
+
+      particles = Array.from({ length: 30 }, () => ({
+        x: Math.random() * effectCanvas.width,
+        y: Math.random() * effectCanvas.height - effectCanvas.height,
+        r: Math.random() * 4 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speedY: Math.random() * 1.4 + 1.0,
+        swingOffset: Math.random() * Math.PI * 2,
+        alpha: Math.random() * 0.35 + 0.35
+      }));
+
+      function animateGentle() {
+        eCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+        particles.forEach((p) => {
+          p.y += p.speedY;
+          p.x += Math.sin(p.y * 0.015 + p.swingOffset) * 0.9;
+
+          if (p.y > effectCanvas.height + 20) {
+            p.y = -20;
+            p.x = Math.random() * effectCanvas.width;
+          }
+
+          eCtx.save();
+          eCtx.globalAlpha = p.alpha;
+          eCtx.beginPath();
+          eCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          eCtx.fillStyle = p.color;
+          eCtx.fill();
+          eCtx.restore();
+        });
+        effectAnimId = requestAnimationFrame(animateGentle);
+      }
+      animateGentle();
+    }
+
+    function stopParticles() {
+      if (effectAnimId) {
+        cancelAnimationFrame(effectAnimId);
+        effectAnimId = null;
+      }
+      eCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+    }
+
+    /* =========================================
+       8. 事件監聽與初始化啟動
+       ========================================= */
+    startBtn.addEventListener("click", () => {
+      initAudio();
+      playStoneSound(BLACK);
+      startOverlay.classList.add("hidden");
+    });
+
+    function switchMode(newMode) {
+      if (gameMode === newMode) return;
+      gameMode = newMode;
+
+      modeSingleBtn.classList.toggle("active", gameMode === "single");
+      modeDoubleBtn.classList.toggle("active", gameMode === "double");
+
+      const isSingle = gameMode === "single";
+      difficultyBar.classList.toggle("hidden", !isSingle);
+      statsBar.classList.toggle("hidden", !isSingle);
+
+      resetGame();
+    }
+
+    function switchDifficulty(newDiff) {
+      if (aiDifficulty === newDiff) return;
+      aiDifficulty = newDiff;
+
+      diffEasyBtn.classList.toggle("active", aiDifficulty === "easy");
+      diffMediumBtn.classList.toggle("active", aiDifficulty === "medium");
+      diffHardBtn.classList.toggle("active", aiDifficulty === "hard");
+
+      resetGame();
+    }
+
+    modeSingleBtn.addEventListener("click", () => switchMode("single"));
+    modeDoubleBtn.addEventListener("click", () => switchMode("double"));
+    diffEasyBtn.addEventListener("click", () => switchDifficulty("easy"));
+    diffMediumBtn.addEventListener("click", () => switchDifficulty("medium"));
+    diffHardBtn.addEventListener("click", () => switchDifficulty("hard"));
+
+    canvas.addEventListener("click", handleBoardClick);
+    undoBtn.addEventListener("click", handleUndo);
+
+    restartBtn.addEventListener("click", () => {
+      playStoneSound(WHITE);
+      resetGame();
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "音效" : "靜音";
+      if (soundEnabled) {
+        initAudio();
+        playStoneSound(BLACK);
+      }
+    });
+
+    rulesBtn.addEventListener("click", () => {
+      rulesModal.classList.add("show");
+    });
+    closeRulesBtn.addEventListener("click", () => {
+      rulesModal.classList.remove("show");
+    });
+    rulesModal.addEventListener("click", (e) => {
+      if (e.target === rulesModal) rulesModal.classList.remove("show");
+    });
+
+    playAgainBtn.addEventListener("click", () => {
+      resetGame();
+    });
+    closeResultBtn.addEventListener("click", () => {
+      resultModal.classList.remove("show");
+      stopParticles();
+    });
+
+    loadStats();
+    resetGame();
+  </script>
+</body>
+</html>
